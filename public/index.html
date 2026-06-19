@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video Analise — Agente de Sentimento</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+
+    /* ─── Header ─────────────────────────────────────── */
+    header {
+      background: linear-gradient(135deg, #1a1f2e 0%, #16213e 100%);
+      padding: 16px 32px;
+      border-bottom: 1px solid #2d3748;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .header-left { display: flex; align-items: center; gap: 14px; }
+    header h1 {
+      font-size: 1.4rem; font-weight: 700;
+      background: linear-gradient(90deg, #63b3ed, #9f7aea);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    header .subtitle { font-size: 0.8rem; color: #718096; margin-top: 2px; }
+    .icon { font-size: 1.8rem; }
+    .header-right { display: flex; align-items: center; gap: 12px; }
+    .credits-badge {
+      display: flex; align-items: center; gap: 6px;
+      background: #1a2744; border: 1px solid #3182ce55;
+      border-radius: 20px; padding: 6px 14px;
+      font-size: 0.85rem; color: #90cdf4; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .credits-badge:hover { background: #1e3a5f; border-color: #3182ce; }
+    .user-pill {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.85rem; color: #a0aec0;
+    }
+    .btn-logout {
+      background: transparent; border: 1px solid #4a5568;
+      border-radius: 6px; color: #a0aec0; cursor: pointer;
+      font-size: 0.8rem; padding: 5px 10px; transition: all 0.2s;
+    }
+    .btn-logout:hover { border-color: #fc8181; color: #fc8181; }
+
+    /* ─── Modals ──────────────────────────────────────── */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.82);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 1000; padding: 20px;
+    }
+    .modal-box {
+      background: #1a1f2e; border: 1px solid #2d3748;
+      border-radius: 16px; padding: 32px; width: 100%;
+      max-width: 460px; position: relative;
+    }
+    .modal-box h2 {
+      font-size: 1.2rem; font-weight: 700; color: #e2e8f0; margin-bottom: 20px;
+    }
+    .modal-close {
+      position: absolute; top: 16px; right: 16px;
+      background: transparent; border: none; color: #718096;
+      font-size: 1.2rem; cursor: pointer; line-height: 1;
+    }
+    .modal-close:hover { color: #e2e8f0; }
+
+    /* Auth tabs */
+    .tabs { display: flex; gap: 0; margin-bottom: 24px; border-bottom: 1px solid #2d3748; }
+    .tab {
+      background: transparent; border: none; color: #718096;
+      font-size: 0.95rem; padding: 8px 20px; cursor: pointer;
+      border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all 0.2s;
+    }
+    .tab.active { color: #63b3ed; border-bottom-color: #63b3ed; }
+
+    /* Form elements */
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-size: 0.82rem; color: #a0aec0; margin-bottom: 5px; font-weight: 500; }
+    input[type="text"], input[type="email"], input[type="password"], textarea, select {
+      width: 100%; background: #0f1117; border: 1px solid #2d3748;
+      border-radius: 8px; color: #e2e8f0; font-size: 0.93rem;
+      padding: 10px 14px; font-family: inherit; transition: border-color 0.2s;
+    }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: #63b3ed; }
+    textarea { resize: vertical; min-height: 90px; }
+    select {
+      appearance: none; cursor: pointer; padding-right: 36px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23718096' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 14px center;
+    }
+
+    .btn-primary {
+      width: 100%; padding: 12px; margin-top: 4px;
+      background: linear-gradient(135deg, #3182ce, #805ad5);
+      border: none; border-radius: 8px; color: white;
+      font-size: 0.95rem; font-weight: 600; cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .btn-primary:hover:not(:disabled) { opacity: 0.88; }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .auth-error {
+      background: #742a2a22; border: 1px solid #9b2c2c;
+      border-radius: 6px; padding: 10px 14px; color: #fc8181;
+      font-size: 0.85rem; margin-bottom: 14px; display: none;
+    }
+
+    /* ─── Credits modal ───────────────────────────────── */
+    .packages-grid { display: flex; flex-direction: column; gap: 12px; margin-bottom: 4px; }
+    .pkg-card {
+      background: #0f1117; border: 1px solid #2d3748; border-radius: 10px;
+      padding: 16px 18px; cursor: pointer; transition: all 0.2s;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .pkg-card:hover { border-color: #63b3ed; background: #111827; }
+    .pkg-name { font-weight: 700; color: #e2e8f0; font-size: 1rem; }
+    .pkg-credits { font-size: 0.82rem; color: #a0aec0; margin-top: 2px; }
+    .pkg-price {
+      font-size: 1.1rem; font-weight: 700;
+      background: linear-gradient(90deg, #63b3ed, #9f7aea);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .pix-box {
+      background: #0f1117; border: 1px solid #2d3748; border-radius: 10px;
+      padding: 16px; margin-bottom: 16px;
+    }
+    .pix-label { font-size: 0.8rem; color: #718096; margin-bottom: 8px; }
+    .pix-code {
+      font-family: monospace; font-size: 0.72rem; color: #90cdf4;
+      word-break: break-all; line-height: 1.5; user-select: all;
+    }
+    .btn-copy {
+      width: 100%; margin-top: 10px; padding: 9px;
+      background: #1a2744; border: 1px solid #3182ce55;
+      border-radius: 8px; color: #90cdf4; font-size: 0.88rem;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .btn-copy:hover { background: #1e3a5f; }
+    .btn-simulate {
+      width: 100%; padding: 12px; margin-top: 8px;
+      background: linear-gradient(135deg, #276749, #2f855a);
+      border: none; border-radius: 8px; color: white;
+      font-size: 0.95rem; font-weight: 600; cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .btn-simulate:hover { opacity: 0.88; }
+    .pix-meta { font-size: 0.78rem; color: #718096; text-align: center; margin-top: 10px; }
+    .btn-back {
+      width: 100%; padding: 9px; margin-top: 6px;
+      background: transparent; border: 1px solid #4a5568;
+      border-radius: 8px; color: #a0aec0; font-size: 0.88rem; cursor: pointer;
+    }
+    .btn-back:hover { border-color: #718096; }
+
+    /* ─── Main ────────────────────────────────────────── */
+    main { max-width: 900px; margin: 0 auto; padding: 40px 20px; }
+    .card {
+      background: #1a1f2e; border: 1px solid #2d3748;
+      border-radius: 12px; padding: 28px; margin-bottom: 24px;
+    }
+    .card h2 {
+      font-size: 0.9rem; font-weight: 600; color: #90cdf4;
+      margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    .url-list { display: flex; flex-direction: column; gap: 10px; }
+    .url-row { display: flex; gap: 8px; align-items: center; }
+    .url-row input { flex: 1; }
+    .btn-remove {
+      background: #742a2a; border: none; border-radius: 6px;
+      color: #fc8181; cursor: pointer; padding: 9px 12px; font-size: 1rem;
+      line-height: 1; transition: background 0.2s;
+    }
+    .btn-remove:hover { background: #9b2c2c; }
+    .btn-add {
+      display: inline-flex; align-items: center; gap: 6px; margin-top: 12px;
+      background: transparent; border: 1px dashed #4a5568; border-radius: 8px;
+      color: #a0aec0; cursor: pointer; font-size: 0.9rem; padding: 8px 16px;
+      transition: all 0.2s;
+    }
+    .btn-add:hover { border-color: #63b3ed; color: #63b3ed; }
+    .cost-hint { font-size: 0.8rem; color: #718096; margin-top: 10px; }
+    .cost-hint span { color: #90cdf4; font-weight: 600; }
+    .btn-analyze {
+      width: 100%; padding: 14px;
+      background: linear-gradient(135deg, #3182ce, #805ad5);
+      border: none; border-radius: 10px; color: white;
+      font-size: 1rem; font-weight: 600; cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s; letter-spacing: 0.02em;
+    }
+    .btn-analyze:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); }
+    .btn-analyze:disabled { opacity: 0.5; cursor: not-allowed; }
+    #status {
+      display: none; align-items: center; gap: 12px;
+      background: #1a202c; border: 1px solid #2d3748; border-radius: 8px;
+      padding: 14px 18px; margin-top: 16px; font-size: 0.9rem; color: #90cdf4;
+    }
+    .spinner {
+      width: 20px; height: 20px; border: 2px solid #2d3748;
+      border-top-color: #63b3ed; border-radius: 50%;
+      animation: spin 0.8s linear infinite; flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #error-box {
+      display: none; background: #742a2a22; border: 1px solid #9b2c2c;
+      border-radius: 8px; padding: 14px 18px; color: #fc8181;
+      margin-top: 16px; font-size: 0.9rem;
+    }
+    #error-box .btn-buy-credits {
+      display: inline-block; margin-top: 8px; padding: 7px 14px;
+      background: #1a2744; border: 1px solid #3182ce55; border-radius: 6px;
+      color: #90cdf4; font-size: 0.85rem; cursor: pointer;
+    }
+
+    /* ─── Results ─────────────────────────────────────── */
+    #results { display: none; }
+    .results-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .results-header h2 { font-size: 1.3rem; font-weight: 700; color: #e2e8f0; }
+    .tag { font-size: 0.75rem; background: #2d3748; color: #a0aec0; border-radius: 20px; padding: 3px 10px; }
+    .video-card { background: #1a1f2e; border: 1px solid #2d3748; border-radius: 12px; margin-bottom: 24px; overflow: hidden; }
+    .video-header { padding: 18px 24px; border-bottom: 1px solid #2d3748; background: #16213e; }
+    .video-title { font-size: 1rem; font-weight: 600; color: #e2e8f0; }
+    .video-meta { font-size: 0.8rem; color: #718096; margin-top: 4px; }
+    .video-body { padding: 24px; }
+    .temp-gauge { display: flex; align-items: center; gap: 16px; background: #0f1117; border-radius: 10px; padding: 16px 20px; margin-bottom: 24px; }
+    .temp-score { font-size: 2.5rem; font-weight: 800; min-width: 60px; text-align: center; }
+    .temp-info { flex: 1; }
+    .temp-label { font-size: 1rem; font-weight: 600; margin-bottom: 4px; }
+    .temp-desc { font-size: 0.85rem; color: #a0aec0; line-height: 1.5; }
+    .temp-bar { height: 6px; background: #2d3748; border-radius: 3px; margin-top: 10px; overflow: hidden; }
+    .temp-bar-fill { height: 100%; border-radius: 3px; transition: width 0.8s ease; }
+    .section-title { font-size: 0.85rem; font-weight: 600; color: #90cdf4; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; margin-top: 20px; }
+    .item-card { background: #0f1117; border: 1px solid #2d3748; border-radius: 8px; padding: 14px 16px; margin-bottom: 10px; }
+    .item-card:last-child { margin-bottom: 0; }
+    .item-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+    .item-text { font-size: 0.95rem; color: #e2e8f0; flex: 1; }
+    .badge { font-size: 0.7rem; padding: 2px 8px; border-radius: 10px; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+    .badge-high { background: #742a2a; color: #fc8181; }
+    .badge-medium { background: #7b341e; color: #f6ad55; }
+    .badge-low { background: #1c4532; color: #68d391; }
+    .example-comments { font-size: 0.8rem; color: #718096; margin-top: 6px; font-style: italic; line-height: 1.4; }
+    .insight-list { list-style: none; }
+    .insight-list li { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid #1a202c; font-size: 0.9rem; color: #cbd5e0; line-height: 1.5; }
+    .insight-list li:last-child { border-bottom: none; }
+    .insight-list li::before { content: "▸"; color: #63b3ed; flex-shrink: 0; margin-top: 1px; }
+    .executive-summary { background: linear-gradient(135deg, #1a2744 0%, #1a1f2e 100%); border: 1px solid #3182ce44; border-radius: 10px; padding: 18px 20px; font-size: 0.95rem; color: #bee3f8; line-height: 1.7; margin-top: 20px; }
+    .overall-card { background: linear-gradient(135deg, #1a1f2e, #16213e); border: 1px solid #553c9a44; border-radius: 12px; padding: 28px; margin-top: 8px; }
+    .overall-card h3 { font-size: 1.1rem; font-weight: 700; color: #d6bcfa; margin-bottom: 20px; }
+    .overall-section { margin-bottom: 20px; }
+    .overall-section:last-child { margin-bottom: 0; }
+    .overall-section-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: #9f7aea; font-weight: 600; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+
+  <!-- ── Header ───────────────────────────────────────── -->
+  <header>
+    <div class="header-left">
+      <span class="icon">🎯</span>
+      <div>
+        <h1>Video Analise</h1>
+        <div class="subtitle">Agente IA de Sentimento e Análise de Mercado</div>
+      </div>
+    </div>
+    <div class="header-right" id="user-area" style="display:none">
+      <div class="credits-badge" onclick="openCreditsModal()" title="Comprar créditos">
+        💳 <span id="credits-count">0</span> crédito(s)
+      </div>
+      <div class="user-pill">
+        <span id="user-name-display"></span>
+        <button class="btn-logout" onclick="logout()">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Auth Modal ────────────────────────────────────── -->
+  <div id="auth-modal" class="modal-overlay">
+    <div class="modal-box">
+      <h2 style="text-align:center;margin-bottom:8px">Bem-vindo ao Video Analise</h2>
+      <p style="text-align:center;color:#718096;font-size:0.85rem;margin-bottom:20px">Faça login ou crie sua conta para começar</p>
+
+      <div class="tabs">
+        <button class="tab active" id="tab-login" onclick="switchTab('login')">Entrar</button>
+        <button class="tab" id="tab-register" onclick="switchTab('register')">Criar conta</button>
+      </div>
+
+      <div id="auth-error" class="auth-error"></div>
+
+      <!-- Login -->
+      <div id="form-login">
+        <div class="form-group">
+          <label for="login-email">E-mail</label>
+          <input type="email" id="login-email" placeholder="seu@email.com" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Senha</label>
+          <input type="password" id="login-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()" />
+        </div>
+        <button class="btn-primary" onclick="doLogin()" id="btn-login">Entrar</button>
+      </div>
+
+      <!-- Register -->
+      <div id="form-register" style="display:none">
+        <div class="form-group">
+          <label for="reg-name">Nome</label>
+          <input type="text" id="reg-name" placeholder="Seu nome" />
+        </div>
+        <div class="form-group">
+          <label for="reg-email">E-mail</label>
+          <input type="email" id="reg-email" placeholder="seu@email.com" />
+        </div>
+        <div class="form-group">
+          <label for="reg-password">Senha (mínimo 6 caracteres)</label>
+          <input type="password" id="reg-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doRegister()" />
+        </div>
+        <button class="btn-primary" onclick="doRegister()" id="btn-register">Criar conta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Credits Modal ─────────────────────────────────── -->
+  <div id="credits-modal" class="modal-overlay" style="display:none">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeCreditsModal()">✕</button>
+
+      <!-- Packages view -->
+      <div id="packages-view">
+        <h2>💳 Comprar Créditos</h2>
+        <p style="color:#718096;font-size:0.85rem;margin-bottom:20px">Cada vídeo analisado custa <strong style="color:#90cdf4">1 crédito</strong>.</p>
+        <div class="packages-grid">
+          <div class="pkg-card" onclick="selectPackage('starter')">
+            <div>
+              <div class="pkg-name">Starter</div>
+              <div class="pkg-credits">10 créditos · 10 análises</div>
+            </div>
+            <div class="pkg-price">R$ 9,90</div>
+          </div>
+          <div class="pkg-card" onclick="selectPackage('pro')">
+            <div>
+              <div class="pkg-name">Pro</div>
+              <div class="pkg-credits">50 créditos · 50 análises</div>
+            </div>
+            <div class="pkg-price">R$ 39,90</div>
+          </div>
+          <div class="pkg-card" onclick="selectPackage('business')">
+            <div>
+              <div class="pkg-name">Business</div>
+              <div class="pkg-credits">100 créditos · 100 análises</div>
+            </div>
+            <div class="pkg-price">R$ 69,90</div>
+          </div>
+        </div>
+        <div id="pkg-error" class="auth-error" style="margin-top:14px;margin-bottom:0"></div>
+      </div>
+
+      <!-- PIX view -->
+      <div id="pix-view" style="display:none">
+        <h2>⚡ Pague via PIX</h2>
+        <p style="color:#718096;font-size:0.85rem;margin-bottom:16px">
+          Copie o código PIX abaixo e pague pelo seu banco. Os créditos serão adicionados automaticamente após a confirmação.
+        </p>
+        <div class="pix-box">
+          <div class="pix-label">Código PIX copia e cola</div>
+          <div class="pix-code" id="pix-code-text"></div>
+        </div>
+        <button class="btn-copy" onclick="copyPix()">📋 Copiar código PIX</button>
+
+        <div style="margin-top:16px;padding:12px 0;border-top:1px solid #2d3748">
+          <div style="font-size:0.78rem;color:#f6ad55;margin-bottom:10px;text-align:center">
+            🧪 <strong>Modo de teste</strong> — clique abaixo para simular o pagamento
+          </div>
+          <button class="btn-simulate" onclick="simulatePayment()">✅ Simular pagamento aprovado</button>
+        </div>
+
+        <div class="pix-meta" id="pix-expires"></div>
+        <button class="btn-back" onclick="showPackages()">← Escolher outro pacote</button>
+        <div id="pix-error" class="auth-error" style="margin-top:14px;margin-bottom:0"></div>
+      </div>
+
+      <input type="hidden" id="current-charge-id" />
+    </div>
+  </div>
+
+  <!-- ── Main App ──────────────────────────────────────── -->
+  <main>
+    <div class="card">
+      <h2>Configuração da Análise</h2>
+      <div class="form-group">
+        <label for="productDescription">Descreva o produto ou serviço que você está criando</label>
+        <textarea
+          id="productDescription"
+          placeholder="Ex: Estou criando um aplicativo de delivery de comida saudável focado em dietas fitness. Quero entender o que os clientes reclamam e elogiam nos concorrentes..."
+        ></textarea>
+      </div>
+
+      <div class="form-group">
+        <label for="reportLanguage">Idioma do relatório</label>
+        <select id="reportLanguage">
+          <option value="Portuguese (Brazil)">Português (Brasil)</option>
+          <option value="English">English</option>
+          <option value="Spanish">Español</option>
+        </select>
+      </div>
+
+      <div>
+        <label>URLs dos vídeos do YouTube a analisar</label>
+        <div class="url-list" id="urlList">
+          <div class="url-row">
+            <input type="text" placeholder="https://www.youtube.com/watch?v=..." class="video-url" oninput="updateCostHint()" />
+          </div>
+        </div>
+        <button class="btn-add" id="btn-add-url" onclick="addUrlField()">+ Adicionar outro vídeo</button>
+        <div class="cost-hint" id="cost-hint">Custo: <span>1 crédito</span> por análise</div>
+      </div>
+    </div>
+
+    <button class="btn-analyze" id="analyzeBtn" onclick="runAnalysis()">
+      Analisar Comentários com IA
+    </button>
+
+    <div id="status">
+      <div class="spinner"></div>
+      <span id="statusText">Iniciando análise...</span>
+    </div>
+
+    <div id="error-box"></div>
+    <div id="results"></div>
+  </main>
+
+  <script>
+    // ── State ─────────────────────────────────────────────
+    const state = {
+      user: null,
+      token: localStorage.getItem('va_token'),
+    };
+
+    // ── API helper ────────────────────────────────────────
+    async function api(path, options = {}) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
+      const res = await fetch(path, { ...options, headers: { ...headers, ...(options.headers || {}) } });
+      const data = await res.json();
+      if (!res.ok) throw Object.assign(new Error(data.error || 'Erro desconhecido'), { data });
+      return data;
+    }
+
+    // ── Init ──────────────────────────────────────────────
+    async function init() {
+      if (state.token) {
+        try {
+          const { user } = await api('/api/auth/me');
+          state.user = user;
+          showApp();
+        } catch {
+          logout(false);
+        }
+      }
+    }
+
+    function showApp() {
+      document.getElementById('auth-modal').style.display = 'none';
+      document.getElementById('user-area').style.display = 'flex';
+      updateUserDisplay();
+    }
+
+    function updateUserDisplay() {
+      if (!state.user) return;
+      document.getElementById('user-name-display').textContent = state.user.name;
+      document.getElementById('credits-count').textContent = state.user.credits;
+      updateAddButton();
+      updateCostHint();
+    }
+
+    function logout(redirect = true) {
+      state.token = null;
+      state.user = null;
+      localStorage.removeItem('va_token');
+      document.getElementById('user-area').style.display = 'none';
+      document.getElementById('auth-modal').style.display = 'flex';
+      document.getElementById('results').style.display = 'none';
+      if (redirect) document.getElementById('productDescription').value = '';
+    }
+
+    // ── Auth tabs ─────────────────────────────────────────
+    function switchTab(tab) {
+      document.getElementById('form-login').style.display = tab === 'login' ? 'block' : 'none';
+      document.getElementById('form-register').style.display = tab === 'register' ? 'block' : 'none';
+      document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+      document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+      document.getElementById('auth-error').style.display = 'none';
+    }
+
+    function showAuthError(msg) {
+      const el = document.getElementById('auth-error');
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    async function doLogin() {
+      const btn = document.getElementById('btn-login');
+      btn.disabled = true;
+      btn.textContent = 'Entrando...';
+      try {
+        const email = document.getElementById('login-email').value.trim();
+        const password = document.getElementById('login-password').value;
+        const { token, user } = await api('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        });
+        state.token = token;
+        state.user = user;
+        localStorage.setItem('va_token', token);
+        showApp();
+      } catch (err) {
+        showAuthError(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Entrar';
+      }
+    }
+
+    async function doRegister() {
+      const btn = document.getElementById('btn-register');
+      btn.disabled = true;
+      btn.textContent = 'Criando conta...';
+      try {
+        const name = document.getElementById('reg-name').value.trim();
+        const email = document.getElementById('reg-email').value.trim();
+        const password = document.getElementById('reg-password').value;
+        const { token, user } = await api('/api/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({ name, email, password }),
+        });
+        state.token = token;
+        state.user = user;
+        localStorage.setItem('va_token', token);
+        showApp();
+      } catch (err) {
+        showAuthError(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Criar conta';
+      }
+    }
+
+    // ── Credits modal ─────────────────────────────────────
+    function openCreditsModal() {
+      showPackages();
+      document.getElementById('credits-modal').style.display = 'flex';
+    }
+
+    function closeCreditsModal() {
+      document.getElementById('credits-modal').style.display = 'none';
+    }
+
+    function showPackages() {
+      document.getElementById('packages-view').style.display = 'block';
+      document.getElementById('pix-view').style.display = 'none';
+      document.getElementById('pkg-error').style.display = 'none';
+    }
+
+    async function selectPackage(packageId) {
+      const pkgError = document.getElementById('pkg-error');
+      pkgError.style.display = 'none';
+      try {
+        const data = await api('/api/credits/purchase', {
+          method: 'POST',
+          body: JSON.stringify({ packageId }),
+        });
+        document.getElementById('current-charge-id').value = data.chargeId;
+        document.getElementById('pix-code-text').textContent = data.pixCode;
+        const exp = new Date(data.expiresAt);
+        document.getElementById('pix-expires').textContent =
+          `Válido até ${exp.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} de hoje`;
+        document.getElementById('packages-view').style.display = 'none';
+        document.getElementById('pix-view').style.display = 'block';
+      } catch (err) {
+        pkgError.textContent = err.message;
+        pkgError.style.display = 'block';
+      }
+    }
+
+    function copyPix() {
+      const code = document.getElementById('pix-code-text').textContent;
+      navigator.clipboard.writeText(code).then(() => {
+        const btn = document.querySelector('.btn-copy');
+        btn.textContent = '✅ Copiado!';
+        setTimeout(() => { btn.textContent = '📋 Copiar código PIX'; }, 2000);
+      });
+    }
+
+    async function simulatePayment() {
+      const chargeId = document.getElementById('current-charge-id').value;
+      const pixError = document.getElementById('pix-error');
+      pixError.style.display = 'none';
+      try {
+        const data = await api(`/api/credits/dev/confirm/${chargeId}`, { method: 'POST' });
+        state.user.credits = data.credits;
+        updateUserDisplay();
+        closeCreditsModal();
+        showToast(`✅ Pagamento confirmado! Você agora tem ${data.credits} crédito(s).`);
+      } catch (err) {
+        pixError.textContent = err.message;
+        pixError.style.display = 'block';
+      }
+    }
+
+    // ── Analysis ──────────────────────────────────────────
+    function addUrlField() {
+      const credits = state.user?.credits ?? 0;
+      const current = document.querySelectorAll('.video-url').length;
+      if (current >= credits) return;
+
+      const list = document.getElementById('urlList');
+      const row = document.createElement('div');
+      row.className = 'url-row';
+      row.innerHTML = `
+        <input type="text" placeholder="https://www.youtube.com/watch?v=..." class="video-url" oninput="updateCostHint()" />
+        <button class="btn-remove" onclick="this.parentElement.remove();updateCostHint();updateAddButton()" title="Remover">×</button>
+      `;
+      list.appendChild(row);
+      updateCostHint();
+      updateAddButton();
+    }
+
+    function updateAddButton() {
+      const credits = state.user?.credits ?? 0;
+      const count = document.querySelectorAll('.video-url').length;
+      const btn = document.getElementById('btn-add-url');
+      if (!btn) return;
+      const atLimit = count >= credits;
+      btn.disabled = atLimit;
+      btn.style.opacity = atLimit ? '0.35' : '1';
+      btn.style.cursor = atLimit ? 'not-allowed' : 'pointer';
+      btn.title = atLimit
+        ? `Limite atingido — você tem ${credits} crédito(s)`
+        : `Adicionar outro vídeo (${credits - count} crédito(s) disponível)`;
+    }
+
+    function updateCostHint() {
+      const count = document.querySelectorAll('.video-url').length;
+      const credits = state.user?.credits ?? 0;
+      document.getElementById('cost-hint').innerHTML =
+        `Custo: <span>${count} crédito(s)</span> — saldo após análise: ${Math.max(0, credits - count)} crédito(s)`;
+      updateAddButton();
+    }
+
+    function setStatus(text) {
+      document.getElementById('statusText').textContent = text;
+    }
+
+    async function runAnalysis() {
+      if (!state.user) { document.getElementById('auth-modal').style.display = 'flex'; return; }
+
+      const productDescription = document.getElementById('productDescription').value.trim();
+      const language = document.getElementById('reportLanguage').value;
+      const urls = Array.from(document.querySelectorAll('.video-url'))
+        .map(el => el.value.trim()).filter(Boolean);
+
+      if (!productDescription) { showToast('Por favor, descreva o produto que você está criando.', 'warn'); return; }
+      if (!urls.length) { showToast('Insira pelo menos uma URL de vídeo do YouTube.', 'warn'); return; }
+
+      const cost = 1;
+      if (state.user.credits < cost) {
+        showError(
+          `Créditos insuficientes. Você precisa de <strong>1 crédito</strong> para realizar uma análise. Você tem <strong>${state.user.credits}</strong>.`,
+          true
+        );
+        return;
+      }
+
+      const btn = document.getElementById('analyzeBtn');
+      const status = document.getElementById('status');
+      btn.disabled = true;
+      status.style.display = 'flex';
+      document.getElementById('error-box').style.display = 'none';
+      document.getElementById('results').style.display = 'none';
+      setStatus(`Buscando comentários de ${urls.length} vídeo(s)...`);
+
+      try {
+        setStatus('Analisando sentimentos com IA (pode levar 1-2 min)...');
+        const data = await api('/api/analyze', {
+          method: 'POST',
+          body: JSON.stringify({ productDescription, videoUrls: urls, language }),
+        });
+        state.user.credits = data.creditsRemaining;
+        updateUserDisplay();
+        status.style.display = 'none';
+        renderResults(data);
+      } catch (err) {
+        status.style.display = 'none';
+        const needsCredits = err.data?.creditsRequired != null;
+        showError(err.message, needsCredits);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function showError(html, showBuyBtn = false) {
+      const box = document.getElementById('error-box');
+      box.innerHTML = `❌ ${html}${showBuyBtn ? `<br><button class="btn-buy-credits" onclick="openCreditsModal()">💳 Comprar créditos</button>` : ''}`;
+      box.style.display = 'block';
+    }
+
+    function showToast(msg, type = 'info') {
+      const t = document.createElement('div');
+      t.style.cssText = `position:fixed;bottom:24px;right:24px;background:${type==='warn'?'#7b341e':'#276749'};color:white;padding:12px 18px;border-radius:10px;font-size:0.9rem;z-index:9999;max-width:340px;box-shadow:0 4px 20px rgba(0,0,0,0.4)`;
+      t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 3500);
+    }
+
+    // ── Render results ────────────────────────────────────
+    function getTemperatureColor(score) {
+      if (score >= 6) return '#68d391';
+      if (score >= 3) return '#9ae6b4';
+      if (score >= 0) return '#f6e05e';
+      if (score >= -3) return '#f6ad55';
+      if (score >= -6) return '#fc8181';
+      return '#e53e3e';
+    }
+
+    function getTemperatureBarWidth(score) {
+      return ((score + 10) / 20 * 100).toFixed(1) + '%';
+    }
+
+    function badgeClass(level) {
+      if (level === 'high') return 'badge-high';
+      if (level === 'medium') return 'badge-medium';
+      return 'badge-low';
+    }
+
+    function badgeLabel(level) {
+      const map = { high: 'Alto', medium: 'Médio', low: 'Baixo', rare: 'Raro', occasional: 'Ocasional', frequent: 'Frequente', 'very frequent': 'Muito frequente' };
+      return map[level] ?? level;
+    }
+
+    function renderReport(report) {
+      const tempColor = getTemperatureColor(report.emotionalTemperature.score);
+      const barWidth = getTemperatureBarWidth(report.emotionalTemperature.score);
+
+      const complaints = report.mainComplaints.map(c => `
+        <div class="item-card">
+          <div class="item-header">
+            <span class="item-text">${c.complaint}</span>
+            <span class="badge ${badgeClass(c.severity)}">${badgeLabel(c.severity)}</span>
+          </div>
+          <div style="font-size:0.8rem;color:#718096">Frequência: ${badgeLabel(c.frequency)}</div>
+          ${c.exampleComments?.length ? `<div class="example-comments">"${c.exampleComments.slice(0,2).join('" · "')}"</div>` : ''}
+        </div>`).join('');
+
+      const praises = report.mainPraises.map(p => `
+        <div class="item-card">
+          <div class="item-header">
+            <span class="item-text">${p.praise}</span>
+            <span class="badge ${badgeClass(p.impact)}">${badgeLabel(p.impact)}</span>
+          </div>
+          <div style="font-size:0.8rem;color:#718096">Frequência: ${badgeLabel(p.frequency)}</div>
+          ${p.exampleComments?.length ? `<div class="example-comments">"${p.exampleComments.slice(0,2).join('" · "')}"</div>` : ''}
+        </div>`).join('');
+
+      const opportunities = report.productOpportunities.map(o => `
+        <div class="item-card">
+          <div class="item-header">
+            <span class="item-text">${o.opportunity}</span>
+            <span class="badge ${badgeClass(o.priority)}">${badgeLabel(o.priority)}</span>
+          </div>
+          <div class="example-comments">${o.rationale}</div>
+        </div>`).join('');
+
+      const insights = report.competitiveInsights.map(i => `<li>${i}</li>`).join('');
+
+      return `
+        <div class="video-card">
+          <div class="video-header">
+            <div class="video-title">📹 ${report.videoTitle}</div>
+            <div class="video-meta">${report.totalCommentsAnalyzed} comentários analisados</div>
+          </div>
+          <div class="video-body">
+            <div class="temp-gauge">
+              <div class="temp-score" style="color:${tempColor}">${report.emotionalTemperature.score > 0 ? '+' : ''}${report.emotionalTemperature.score}</div>
+              <div class="temp-info">
+                <div class="temp-label" style="color:${tempColor}">${report.emotionalTemperature.label}</div>
+                <div class="temp-desc">${report.emotionalTemperature.description}</div>
+                <div class="temp-bar"><div class="temp-bar-fill" style="width:${barWidth};background:${tempColor}"></div></div>
+              </div>
+            </div>
+            <div class="section-title">⚠️ Principais Reclamações</div>
+            ${complaints || '<p style="color:#718096;font-size:0.9rem">Nenhuma reclamação identificada</p>'}
+            <div class="section-title">⭐ Principais Elogios</div>
+            ${praises || '<p style="color:#718096;font-size:0.9rem">Nenhum elogio identificado</p>'}
+            <div class="section-title">💡 Oportunidades de Produto</div>
+            ${opportunities || '<p style="color:#718096;font-size:0.9rem">Nenhuma oportunidade identificada</p>'}
+            ${insights ? `<div class="section-title">🔍 Insights Competitivos</div><ul class="insight-list">${insights}</ul>` : ''}
+            <div class="executive-summary">
+              <strong style="display:block;margin-bottom:6px;color:#90cdf4">📋 Sumário Executivo</strong>
+              ${report.executiveSummary}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderResults(data) {
+      const reportsHtml = data.reports.map(renderReport).join('');
+      const overall = data.overallInsights;
+      const patterns = overall.crossVideoPatterns?.map(p => `<li>${p}</li>`).join('') ?? '';
+      const gaps = overall.marketGaps?.map(g => `<li>${g}</li>`).join('') ?? '';
+      const recs = overall.topRecommendations?.map(r => `<li>${r}</li>`).join('') ?? '';
+
+      const overallSection = (patterns || gaps || recs) ? `
+        <div class="overall-card">
+          <h3>🚀 Visão Geral Estratégica</h3>
+          ${patterns ? `<div class="overall-section"><div class="overall-section-title">Padrões identificados</div><ul class="insight-list">${patterns}</ul></div>` : ''}
+          ${gaps ? `<div class="overall-section"><div class="overall-section-title">Gaps de mercado</div><ul class="insight-list">${gaps}</ul></div>` : ''}
+          ${recs ? `<div class="overall-section"><div class="overall-section-title">Top recomendações para seu produto</div><ul class="insight-list">${recs}</ul></div>` : ''}
+        </div>` : '';
+
+      document.getElementById('results').innerHTML = `
+        <div class="results-header" style="margin-top:32px">
+          <h2>Relatório de Análise</h2>
+          <span class="tag">${new Date(data.analyzedAt).toLocaleString('pt-BR')}</span>
+        </div>
+        ${reportsHtml}
+        ${overallSection}`;
+      document.getElementById('results').style.display = 'block';
+    }
+
+    // ── Boot ──────────────────────────────────────────────
+    init();
+  </script>
+</body>
+</html>
