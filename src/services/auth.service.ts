@@ -19,12 +19,12 @@ export async function registerUser(
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
-  await db.insert(users).values({ name, email, passwordHash, credits: 1 });
-
   const [user] = await db
-    .select({ id: users.id, name: users.name, email: users.email, credits: users.credits })
-    .from(users)
-    .where(eq(users.email, email));
+    .insert(users)
+    .values({ name, email, passwordHash, credits: 1 })
+    .returning({ id: users.id, name: users.name, email: users.email, credits: users.credits });
+
+  if (!user) throw new Error("Erro ao criar usuário. Tente novamente.");
 
   const token = jwt.sign({ userId: user.id }, JWT_SECRET(), { expiresIn: "7d" });
   return { token, user };
