@@ -1,24 +1,26 @@
-import { mysqlTable, int, varchar, text, timestamp, mysqlEnum, json } from "drizzle-orm/mysql-core";
+import { pgTable, serial, varchar, text, integer, timestamp, pgEnum, jsonb, uniqueIndex } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import type { SentimentReport } from "../types.js";
 
-export const users = mysqlTable("users", {
-  id: int("id").primaryKey().autoincrement(),
+export const creditStatusEnum = pgEnum("credit_status", ["pending", "paid", "expired"]);
+
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
   name: varchar("name", { length: 255 }).notNull(),
   email: varchar("email", { length: 255 }).notNull().unique(),
   passwordHash: varchar("password_hash", { length: 255 }).notNull(),
-  credits: int("credits").notNull().default(0),
+  credits: integer("credits").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow().$onUpdate(() => new Date()),
 });
 
-export const creditTransactions = mysqlTable("credit_transactions", {
-  id: int("id").primaryKey().autoincrement(),
-  userId: int("user_id").notNull().references(() => users.id),
+export const creditTransactions = pgTable("credit_transactions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
   packageId: varchar("package_id", { length: 50 }).notNull(),
-  credits: int("credits").notNull(),
-  amountCents: int("amount_cents").notNull(),
-  status: mysqlEnum("status", ["pending", "paid", "expired"]).notNull().default("pending"),
+  credits: integer("credits").notNull(),
+  amountCents: integer("amount_cents").notNull(),
+  status: creditStatusEnum("status").notNull().default("pending"),
   chargeId: varchar("charge_id", { length: 255 }).notNull().unique(),
   pixCode: text("pix_code").notNull(),
   expiresAt: timestamp("expires_at").notNull(),
@@ -26,16 +28,18 @@ export const creditTransactions = mysqlTable("credit_transactions", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-export const videosAnalisados = mysqlTable("videos_analisados", {
-  id: int("id").primaryKey().autoincrement(),
+export const videosAnalisados = pgTable("videos_analisados", {
+  id: serial("id").primaryKey(),
   videoId: varchar("video_id", { length: 20 }).notNull(),
   videoUrl: varchar("video_url", { length: 500 }).notNull(),
   videoTitle: varchar("video_title", { length: 500 }).notNull(),
   language: varchar("language", { length: 50 }).notNull().default("Portuguese (Brazil)"),
-  report: json("report").$type<SentimentReport>().notNull(),
-  totalComments: int("total_comments").notNull().default(0),
+  report: jsonb("report").$type<SentimentReport>().notNull(),
+  totalComments: integer("total_comments").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (t) => [
+  uniqueIndex("uq_video_language").on(t.videoId, t.language),
+]);
 
 export const usersRelations = relations(users, ({ many }) => ({
   transactions: many(creditTransactions),

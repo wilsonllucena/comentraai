@@ -23,7 +23,7 @@
     "express": "^4.19.2",
     "googleapis": "^140.0.0",
     "jsonwebtoken": "^9.0.3",
-    "mysql2": "^3.22.5",
+    "postgres": "^3.4.9",
     "zod": "^3.23.8"
   },
   "devDependencies": {

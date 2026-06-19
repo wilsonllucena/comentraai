@@ -30,7 +30,8 @@ async function saveReport(
       report,
       totalComments: report.totalCommentsAnalyzed,
     })
-    .onDuplicateKeyUpdate({
+    .onConflictDoUpdate({
+      target: [videosAnalisados.videoId, videosAnalisados.language],
       set: {
         report,
         videoTitle: report.videoTitle,
