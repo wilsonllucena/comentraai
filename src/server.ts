@@ -73,6 +73,11 @@ app.get("/health", (_req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
 });
 
-app.listen(PORT, () => {
-  console.log(`[Server] Video Analise rodando em http://localhost:${PORT}`);
-});
+// Vercel usa o export default; localmente chama app.listen()
+if (process.env.VERCEL !== "1") {
+  app.listen(PORT, () => {
+    console.log(`[Server] Video Analise rodando em http://localhost:${PORT}`);
+  });
+}
+
+export default app;
